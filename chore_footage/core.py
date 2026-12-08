@@ -39,6 +39,7 @@ class Clip:
     consent_signed: bool
     bystander_faces: int = 0
     content_hash: str = ""
+    measured: bool = False  # length, resolution and fps read from the file rather than typed by the contributor
 
 
 @dataclass
@@ -145,6 +146,7 @@ class Marketplace:
                         "view": clip.view,
                         "resolution": clip.resolution,
                         "fps": clip.fps,
+                        "specs": "read from the file" if clip.measured else "declared by the contributor",
                         "quality": rev.quality,
                         "consent": True,
                     }

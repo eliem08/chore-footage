@@ -86,10 +86,10 @@ def add_ops(sub):
     p = sub.add_parser("submit", help="a contributor hands in a clip: reviewed and priced on the spot")
     p.add_argument("contributor")
     p.add_argument("bounty_id")
-    p.add_argument("clip", help="the video file (hashed to catch duplicates)")
-    p.add_argument("--seconds", type=float, required=True)
-    p.add_argument("--resolution", choices=sorted(RES_ORDER, key=RES_ORDER.get), required=True)
-    p.add_argument("--fps", type=int, required=True)
+    p.add_argument("clip", help="the video file: hashed to catch duplicates, and read for length, size and fps")
+    p.add_argument("--seconds", type=float, help="only for files that cannot be read (WebM, MKV, AVI)")
+    p.add_argument("--resolution", choices=sorted(RES_ORDER, key=RES_ORDER.get), help="only for unreadable files")
+    p.add_argument("--fps", type=int, help="only for files that cannot be read")
     p.add_argument("--view", choices=["egocentric", "third-person"], default="egocentric")
     p.add_argument("--hands-visible", type=float, required=True, help="share of frames with hands in view, 0-1")
     p.add_argument("--lighting", type=float, required=True, help="0-1")
@@ -140,21 +140,27 @@ def _run(mp: Marketplace, a) -> int:
         print(f"{a.bounty_id}: ${a.pay_per_minute:.2f}/min, up to {a.quota_minutes:g} minutes")
     elif c == "submit":
         digest = file_hash(a.clip)
+        seconds, resolution, fps, measured = _measure(a)
         clip = Clip(
             f"clip-{digest[:12]}",
             a.contributor,
             a.bounty_id,
-            a.seconds,
-            a.resolution,
-            a.fps,
+            seconds,
+            resolution,
+            fps,
             a.view,
             a.hands_visible,
             a.lighting,
             a.consent_signed,
             a.bystander_faces,
             digest,
+            measured,
         )
         rev = mp.review(clip)
+        print(
+            f"{'read from the file' if measured else 'as declared (file not readable)'}: "
+            f"{seconds:g}s, {resolution}, {fps} fps"
+        )
         if rev.accepted:
             print(f"ACCEPTED {clip.clip_id}  quality {rev.quality}  ${rev.payout:.2f}  ({rev.reasons[0]})")
             return 0
@@ -199,3 +205,25 @@ def _settle(store: str, contributor: str, amount: float, transfer_id: str):
     mp.balances[contributor] = round(mp.balances.get(contributor, 0.0) - amount, 2)
     mp.paid.append({"contributor": contributor, "amount": amount, "reference": transfer_id, "ts": int(time.time())})
     save(mp, store)
+
+
+def _measure(a):
+    """(seconds, resolution, fps, read_from_file). The file wins; hand-typed values only for unreadable formats."""
+    from .videoinfo import VideoError, probe
+
+    try:
+        info = probe(a.clip)
+    except VideoError as e:
+        missing = [f"--{n}" for n in ("seconds", "resolution", "fps") if getattr(a, n) is None]
+        if missing:
+            raise ValueError(f"could not read the video ({e}); give {', '.join(missing)}") from None
+        return a.seconds, a.resolution, a.fps, False
+    declared = (a.seconds, a.resolution, a.fps)
+    actual = (info.seconds, info.resolution, info.fps)
+    if any(d is not None for d in declared) and (
+        (a.seconds is not None and abs(a.seconds - info.seconds) > 1)
+        or (a.resolution is not None and a.resolution != info.resolution)
+        or (a.fps is not None and a.fps != info.fps)
+    ):
+        print(f"note: the file says {actual[0]:g}s, {actual[1]}, {actual[2]} fps; that is what counts")
+    return info.seconds, info.resolution, info.fps, True

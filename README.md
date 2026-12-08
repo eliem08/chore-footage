@@ -118,6 +118,26 @@ chore-footage payout-send                                            # pay it
   (Checkout, Payment Links or invoices). Stripe refuses a transfer the balance cannot cover.
 - It is built to Stripe's Connect API and tested against a stand-in, not yet against a live account.
 
+## Clip specs are read from the file
+
+```bash
+chore-footage submit ana fold-laundry clip.mp4 --hands-visible 0.9 --lighting 0.8 --consent-signed
+#   read from the file: 2s, 1080p, 30 fps
+```
+
+- **Read, not typed:** for MP4 and MOV (what phones and cameras record), `submit` reads the clip's length,
+  resolution and frame rate from the file itself.
+  - Resolution is labelled by the shorter side, so a portrait 1080x1920 phone clip is 1080p.
+  - 29.97 fps reads as 30.
+  - Only the file's headers are read, so a large clip is quick.
+- **Typed values lose:** if the contributor types different numbers, the file's numbers count and a note
+  says so.
+- **Unreadable formats:** WebM, MKV, AVI, or a recording cut off before it finished, need `--seconds`,
+  `--resolution` and `--fps` typed in. The dataset manifest marks every clip "read from the file" or "declared
+  by the contributor", so a buyer can tell.
+- Tested on clips made with ffmpeg (landscape, portrait, 60 fps, 29.97 fps MOV), not yet on phone footage.
+- Hands-visible share and lighting are still the contributor's own estimate.
+
 ## Roadmap
 
 - Mobile capture app with on-device QA (hand tracking, blur, framing)
