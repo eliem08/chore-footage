@@ -53,5 +53,11 @@
    "consent_signed": true,
    "bystander_faces": 0
   }
+ },
+ {
+  "op": "capture-page",
+  "payload": {
+   "bounty_id": "fold-laundry"
+  }
  }
 ]

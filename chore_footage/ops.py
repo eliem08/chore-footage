@@ -15,7 +15,7 @@ from dataclasses import asdict
 from . import connect
 from .core import RES_ORDER, Bounty, Clip, Marketplace, Review
 
-OPS = ("bounty-add", "submit", "status", "balances", "payout", "manifest", *connect.COMMANDS)
+OPS = ("bounty-add", "submit", "status", "balances", "payout", "manifest", "capture-page", *connect.COMMANDS)
 MAX_CLIP_BYTES = 2 * 1024**3
 
 
@@ -73,6 +73,9 @@ def file_hash(path: str) -> str:
 
 def add_ops(sub):
     store = os.environ.get("CHORE_FOOTAGE_STORE", "footage.json")
+    p = sub.add_parser("capture-page", help="a page contributors record a clip with, for one bounty")
+    p.add_argument("bounty_id")
+    p.add_argument("--out", default="capture.html")
     p = sub.add_parser("bounty-add", help="post a chore you will pay to have filmed")
     p.add_argument("bounty_id")
     p.add_argument("--task", required=True)
@@ -138,6 +141,14 @@ def _run(mp: Marketplace, a) -> int:
             a.quota_minutes,
         )
         print(f"{a.bounty_id}: ${a.pay_per_minute:.2f}/min, up to {a.quota_minutes:g} minutes")
+    elif c == "capture-page":
+        from .capture import page
+
+        if a.bounty_id not in mp.bounties:
+            raise ValueError(f"no bounty {a.bounty_id!r}")
+        with open(a.out, "w", encoding="utf-8") as fh:
+            fh.write(page(mp.bounties[a.bounty_id]))
+        print(f"wrote {a.out}: contributors open it, record, and submit the saved file for {a.bounty_id}")
     elif c == "submit":
         digest = file_hash(a.clip)
         seconds, resolution, fps, measured = _measure(a)

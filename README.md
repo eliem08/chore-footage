@@ -34,7 +34,7 @@ docker build -t chore-footage . && docker run -p 8000:8000 -e API_KEYS=sk_... -v
 
 Every API call needs `Authorization: Bearer <key>` once any key exists; a server on a public address refuses to start without one. Calls are rate-limited per key (60/min, `--rate`) and metered: `chore-footage-web usage` prints calls per key for billing.
 
-Endpoints: `POST /api/bounties`, `POST /api/demo`, `POST /api/bounty-add`, `POST /api/submit`, `POST /api/status`, `POST /api/balances`, `POST /api/payout`, `POST /api/manifest`, `POST /api/payee-onboard`, `POST /api/payee-status`, `POST /api/payout-send`, plus `GET /healthz` and `GET /api/spec` (machine-readable field list).
+Endpoints: `POST /api/bounties`, `POST /api/demo`, `POST /api/capture-page`, `POST /api/bounty-add`, `POST /api/submit`, `POST /api/status`, `POST /api/balances`, `POST /api/payout`, `POST /api/manifest`, `POST /api/payee-onboard`, `POST /api/payee-status`, `POST /api/payout-send`, plus `GET /healthz` and `GET /api/spec` (machine-readable field list).
 Files are sent as `{"name": ..., "content": ...}`, folders as `{"files": [...]}` or a base64 zip.
 
 ## Deploy and sell
@@ -137,6 +137,22 @@ chore-footage submit ana fold-laundry clip.mp4 --hands-visible 0.9 --lighting 0.
   by the contributor", so a buyer can tell.
 - Tested on clips made with ffmpeg (landscape, portrait, 60 fps, 29.97 fps MOV), not yet on phone footage.
 - Hands-visible share and lighting are still the contributor's own estimate.
+
+## A capture page contributors record with
+
+```bash
+chore-footage capture-page fold-laundry --out capture.html   # host it or send it to contributors
+```
+
+- **One HTML file per bounty:** it shows the task, the pay, the length limits and a checklist (hands in view,
+  good light, no faces), and records with the device camera at the bounty's resolution and frame rate.
+  - It warns when the camera can't meet them, and stops at the maximum length.
+  - A clip shorter than the minimum is not saved.
+- **MP4 first:** it records MP4 where the browser can (Chrome and Safari), so `submit` reads the clip's specs
+  from the file. Elsewhere it records WebM and says to type the specs in.
+- **Nothing leaves the device:** the page makes no network requests; the contributor submits the saved file.
+- **Not yet tested with a camera:** checked in a browser that supports MP4 recording, where it refused cleanly
+  when camera access was blocked. No clip has been recorded through it yet.
 
 ## Roadmap
 
